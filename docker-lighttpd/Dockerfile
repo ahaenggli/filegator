@@ -1,4 +1,4 @@
-FROM php:8.3-apache-bookworm AS builder
+FROM php:8.4-apache-bookworm AS builder
 
 RUN mkdir -p /var/www
 WORKDIR /var/www
@@ -46,7 +46,9 @@ RUN rm -rf node_modules frontend tests docs .git .github
 RUN rm -f README.md couscous.yml repository/.gitignore babel.config.js cypress* .env* .eslint* .gitignore jest.* .php-cs* phpunit* postcss* vue*
 
 ######## hier ############
-FROM php:8.3-fpm-alpine
+FROM php:8.4-fpm-alpine
+ENV TZ=Europe/Zurich
+ENV TRUSTED_PROXIES=""
 
 # Runtime / build dependencies
 RUN apk add --no-cache \
@@ -101,10 +103,14 @@ COPY mime-types.conf /etc/lighttpd/mime-types.conf
 COPY mod_fastcgi_fpm.conf /etc/lighttpd/mod_fastcgi_fpm.conf
 COPY mod_fastcgi.conf /etc/lighttpd/mod_fastcgi.conf
 COPY mod_cgi.conf /etc/lighttpd/mod_cgi.conf
+COPY --chmod=755 trusted-proxies.sh /usr/local/bin/trusted-proxies.sh
 
+RUN apk add --no-cache shadow tzdata apache2-utils su-exec
 
-RUN mkdir -p /run/lighttpd /var/log/lighttpd \
-    && chown -R www-data:www-data /run/lighttpd /var/www/
+RUN mkdir -p /run/lighttpd /var/log/lighttpd /var/log/lighttpd \
+    && chown -R www-data:www-data /run/lighttpd /var/log/lighttpd /var/www/ \
+    && chown www-data:www-data /usr/local/bin/trusted-proxies.sh \
+    && chmod +x /usr/local/bin/trusted-proxies.sh
 
 EXPOSE 80
 
@@ -114,4 +120,4 @@ VOLUME /var/www/filegator/configuration.php
 
 CMD php-fpm -D && lighttpd -D -f /etc/lighttpd/lighttpd.conf
 
-### podman build -t docker.io/ahaen/filegator-test:dev .
+### docker build -t docker.io/ahaen/filegator-test:dev .
